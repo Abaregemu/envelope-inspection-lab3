@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor Operator as Оператор
+    participant GW as API Gateway
+    participant P as production-service
+    participant I as image-service
+    participant V as vision-service
+    participant MQ as RabbitMQ
+    Operator->>GW: POST /api/v1/inspections
+    GW->>P: Создать Inspection(PROCESSING)
+    P->>I: Получить метаданные
+    I-->>P: Metadata OK
+    P->>V: POST /internal/v1/analyses
+    V--xP: Timeout / модель недоступна
+    P->>P: RETRY_PENDING; backoff
+    P->>V: Повтор с тем же Idempotency-Key
+    V--xP: Повторная ошибка
+    P->>P: MANUAL_REVIEW
+    P-->>MQ: inspection.failed
+    Note over P: Компенсация: не считать конверт годным;
+передать на ручной контроль
+    P-->>GW: 202 + MANUAL_REVIEW
+    GW-->>Operator: Требуется ручная проверка

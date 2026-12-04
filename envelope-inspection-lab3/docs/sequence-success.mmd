@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor Operator as Оператор
+    participant GW as API Gateway
+    participant P as production-service
+    participant I as image-service
+    participant V as vision-service
+    participant Q as quality-service
+    participant MQ as RabbitMQ
+    participant R as reporting-service
+    Operator->>GW: POST /api/v1/inspections + Idempotency-Key
+    GW->>P: Создать Inspection
+    P->>I: GET image metadata
+    I-->>P: Метаданные и objectKey
+    P->>V: POST /internal/v1/analyses
+    V-->>P: Detections + confidence
+    P->>Q: POST /internal/v1/quality-decisions
+    Q-->>P: ACCEPTED / REJECTED / MANUAL_REVIEW
+    Q-->>MQ: quality.decision-made
+    P-->>MQ: inspection.completed
+    MQ-->>R: Обновить read model
+    P-->>GW: 202 + итоговый статус
+    GW-->>Operator: Результат проверки

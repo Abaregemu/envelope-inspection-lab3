@@ -1,0 +1,21 @@
+<mxfile host="app.diagrams.net" version="24.7.17"><diagram id="architecture" name="Architecture"><mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="1000"><root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="client" value="Оператор / камера / MES" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf" vertex="1" parent="1"><mxGeometry x="40" y="350" width="170" height="70" as="geometry"/></mxCell>
+<mxCell id="gw" value="Kong API Gateway&#xa;Единая точка входа" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366" vertex="1" parent="1"><mxGeometry x="280" y="350" width="190" height="70" as="geometry"/></mxCell>
+<mxCell id="p" value="production-service&#xa;Процесс проверки&#xa;PostgreSQL: production" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656" vertex="1" parent="1"><mxGeometry x="570" y="140" width="230" height="100" as="geometry"/></mxCell>
+<mxCell id="i" value="image-service&#xa;Снимки и метаданные&#xa;PostgreSQL + MinIO" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656" vertex="1" parent="1"><mxGeometry x="900" y="40" width="230" height="100" as="geometry"/></mxCell>
+<mxCell id="v" value="vision-service&#xa;YOLO / OpenCV&#xa;PostgreSQL: vision" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656" vertex="1" parent="1"><mxGeometry x="900" y="210" width="230" height="100" as="geometry"/></mxCell>
+<mxCell id="q" value="quality-service&#xa;Правила качества&#xa;PostgreSQL: quality" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656" vertex="1" parent="1"><mxGeometry x="900" y="390" width="230" height="100" as="geometry"/></mxCell>
+<mxCell id="mq" value="RabbitMQ&#xa;inspection.completed&#xa;quality.decision-made&#xa;quality.envelope-rejected" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6" vertex="1" parent="1"><mxGeometry x="1210" y="180" width="260" height="120" as="geometry"/></mxCell>
+<mxCell id="r" value="reporting-service&#xa;Статистика / read model&#xa;MongoDB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656" vertex="1" parent="1"><mxGeometry x="1210" y="420" width="240" height="100" as="geometry"/></mxCell>
+<mxCell id="k" value="Keycloak&#xa;OAuth2 / OIDC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450" vertex="1" parent="1"><mxGeometry x="280" y="540" width="190" height="70" as="geometry"/></mxCell>
+<mxCell id="e1" value="HTTPS" style="endArrow=block;html=1" edge="1" parent="1" source="client" target="gw"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e2" value="REST" style="endArrow=block;html=1" edge="1" parent="1" source="gw" target="p"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e3" value="REST metadata" style="endArrow=block;html=1" edge="1" parent="1" source="p" target="i"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e4" value="REST inference" style="endArrow=block;html=1" edge="1" parent="1" source="p" target="v"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e5" value="REST decision" style="endArrow=block;html=1" edge="1" parent="1" source="p" target="q"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e6" value="events" style="dashed=1;endArrow=block;html=1" edge="1" parent="1" source="q" target="mq"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e7" value="inspection.completed" style="dashed=1;endArrow=block;html=1" edge="1" parent="1" source="p" target="mq"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e8" value="subscribe" style="dashed=1;endArrow=block;html=1" edge="1" parent="1" source="mq" target="r"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e9" value="JWT" style="dashed=1;endArrow=block;html=1" edge="1" parent="1" source="gw" target="k"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram></mxfile>

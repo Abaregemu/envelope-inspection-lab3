@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info: {title: production-service, version: 1.0.0, description: Управление жизненным циклом проверки конверта}
+servers: [{url: http://localhost:8001}]
+tags: [{name: public}, {name: internal}]
+paths:
+  /api/v1/inspections:
+    post:
+      tags: [public]
+      summary: Создать проверку конверта
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 8}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateInspectionRequest'}
+            example: {envelopeId: ENV-91, lineId: LINE-02, batchId: BATCH-11, imageId: IMG-991}
+      responses:
+        '202': {description: Проверка принята, content: {application/json: {schema: {$ref: '#/components/schemas/Inspection'}}}}
+        '400': {description: Ошибка запроса, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: Конфликт Idempotency-Key, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '503': {description: Зависимость недоступна, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+    get:
+      tags: [public]
+      summary: Список проверок
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {in: query, name: status, schema: {type: string}}
+      responses:
+        '200': {description: Страница проверок, content: {application/json: {schema: {$ref: '#/components/schemas/InspectionPage'}}}}
+  /api/v1/inspections/{inspectionId}:
+    get:
+      tags: [public]
+      summary: Получить проверку
+      parameters: [{in: path, name: inspectionId, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Проверка, content: {application/json: {schema: {$ref: '#/components/schemas/Inspection'}}}}
+        '404': {description: Не найдено, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /internal/v1/inspections/{inspectionId}/status:
+    patch:
+      tags: [internal]
+      summary: Обновить статус проверки
+      parameters: [{in: path, name: inspectionId, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {type: string, enum: [PROCESSING, ACCEPTED, REJECTED, MANUAL_REVIEW, FAILED]}, decisionId: {type: string}, reason: {type: string}}}
+      responses:
+        '200': {description: Статус обновлён}
+        '404': {description: Проверка не найдена}
+components:
+  schemas:
+    CreateInspectionRequest:
+      type: object
+      required: [envelopeId, lineId, batchId, imageId]
+      properties: {envelopeId: {type: string}, lineId: {type: string}, batchId: {type: string}, imageId: {type: string}}
+    Inspection:
+      type: object
+      required: [inspectionId, envelopeId, lineId, imageId, status]
+      properties: {inspectionId: {type: string}, envelopeId: {type: string}, lineId: {type: string}, batchId: {type: string}, imageId: {type: string}, status: {type: string, enum: [PROCESSING, ACCEPTED, REJECTED, MANUAL_REVIEW, FAILED]}, decisionId: {type: string}, createdAt: {type: string, format: date-time}}
+    InspectionPage:
+      type: object
+      required: [items, page, size, total]
+      properties: {items: {type: array, items: {$ref: '#/components/schemas/Inspection'}}, page: {type: integer}, size: {type: integer}, total: {type: integer}}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties: {type: {type: string, format: uri}, title: {type: string}, status: {type: integer}, detail: {type: string}, instance: {type: string}, correlationId: {type: string, format: uuid}}
+    InspectionCompletedEvent:
+      type: object
+      required: [eventId, eventType, occurredAt, schemaVersion, correlationId, payload]
+      properties: {eventId: {type: string, format: uuid}, eventType: {type: string, const: inspection.completed}, occurredAt: {type: string, format: date-time}, schemaVersion: {type: integer}, correlationId: {type: string, format: uuid}, payload: {type: object, properties: {inspectionId: {type: string}, status: {type: string}}}}

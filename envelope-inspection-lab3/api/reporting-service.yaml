@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info: {title: reporting-service, version: 1.0.0, description: Отчётность и статистика дефектов}
+servers: [{url: http://localhost:8005}]
+tags: [{name: public}, {name: internal}]
+paths:
+  /api/v1/reports/quality:
+    get:
+      tags: [public]
+      summary: Сводный отчёт по качеству
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: lineId, schema: {type: string}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: Страница отчётов, content: {application/json: {schema: {$ref: '#/components/schemas/QualityReportPage'}}}}
+        '400': {description: Некорректный период, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /api/v1/reports/defects:
+    get:
+      tags: [public]
+      summary: Статистика по типам дефектов
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: Страница статистики, content: {application/json: {schema: {$ref: '#/components/schemas/DefectStatisticsPage'}}}}
+  /internal/v1/events/replay:
+    post:
+      tags: [internal]
+      summary: Перестроить read model из событий
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fromEventTime], properties: {fromEventTime: {type: string, format: date-time}}}
+      responses:
+        '202': {description: Перестроение принято}
+components:
+  schemas:
+    QualityReport:
+      type: object
+      required: [lineId, inspected, accepted, rejected, manualReview, defectRate]
+      properties: {lineId: {type: string}, inspected: {type: integer}, accepted: {type: integer}, rejected: {type: integer}, manualReview: {type: integer}, defectRate: {type: number, minimum: 0, maximum: 1}}
+    QualityReportPage:
+      type: object
+      required: [items, page, size, total]
+      properties: {items: {type: array, items: {$ref: '#/components/schemas/QualityReport'}}, page: {type: integer}, size: {type: integer}, total: {type: integer}}
+    DefectStatistic:
+      type: object
+      required: [defectClass, count]
+      properties: {defectClass: {type: string, enum: [TEAR, FOLD, STAIN, SEAL_DEFECT, DEFORMATION, UNKNOWN]}, count: {type: integer}, share: {type: number}}
+    DefectStatisticsPage:
+      type: object
+      required: [items, page, size, total]
+      properties: {items: {type: array, items: {$ref: '#/components/schemas/DefectStatistic'}}, page: {type: integer}, size: {type: integer}, total: {type: integer}}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties: {type: {type: string, format: uri}, title: {type: string}, status: {type: integer}, detail: {type: string}, instance: {type: string}, correlationId: {type: string, format: uuid}}
+    QualityDecisionMadeEvent:
+      type: object
+      required: [eventId, eventType, occurredAt, schemaVersion, correlationId, payload]
+      properties: {eventId: {type: string, format: uuid}, eventType: {type: string, const: quality.decision-made}, occurredAt: {type: string, format: date-time}, schemaVersion: {type: integer}, correlationId: {type: string, format: uuid}, payload: {type: object, properties: {inspectionId: {type: string}, decisionId: {type: string}, result: {type: string}}}}

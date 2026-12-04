@@ -1,0 +1,57 @@
+openapi: 3.1.0
+info: {title: image-service, version: 1.0.0, description: Приём и хранение снимков конвертов}
+servers: [{url: http://localhost:8002}]
+tags: [{name: public}, {name: internal}]
+paths:
+  /api/v1/images:
+    post:
+      tags: [public]
+      summary: Загрузить изображение
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 8}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, envelopeId]
+              properties: {file: {type: string, format: binary}, envelopeId: {type: string}}
+      responses:
+        '201': {description: Изображение сохранено, content: {application/json: {schema: {$ref: '#/components/schemas/Image'}}}}
+        '413': {description: Файл слишком большой, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '415': {description: Формат не поддерживается, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /api/v1/images/{imageId}:
+    get:
+      tags: [public]
+      summary: Получить метаданные изображения
+      parameters: [{in: path, name: imageId, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Метаданные, content: {application/json: {schema: {$ref: '#/components/schemas/Image'}}}}
+        '404': {description: Изображение не найдено}
+  /internal/v1/images/{imageId}/metadata:
+    get:
+      tags: [internal]
+      summary: Получить object key и checksum для внутреннего сервиса
+      parameters: [{in: path, name: imageId, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Внутренние метаданные, content: {application/json: {schema: {$ref: '#/components/schemas/ImageMetadata'}}}}
+        '404': {description: Изображение не найдено}
+components:
+  schemas:
+    Image:
+      type: object
+      required: [imageId, envelopeId, contentType, sizeBytes, status]
+      properties: {imageId: {type: string}, envelopeId: {type: string}, contentType: {type: string, enum: [image/jpeg, image/png]}, sizeBytes: {type: integer}, status: {type: string, enum: [STORED, INVALID, DELETED]}, createdAt: {type: string, format: date-time}}
+    ImageMetadata:
+      type: object
+      required: [imageId, objectKey, checksumSha256, contentType]
+      properties: {imageId: {type: string}, objectKey: {type: string}, checksumSha256: {type: string}, contentType: {type: string}}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties: {type: {type: string, format: uri}, title: {type: string}, status: {type: integer}, detail: {type: string}, instance: {type: string}, correlationId: {type: string, format: uuid}}
+    ImageStoredEvent:
+      type: object
+      required: [eventId, eventType, occurredAt, schemaVersion, correlationId, payload]
+      properties: {eventId: {type: string, format: uuid}, eventType: {type: string, const: image.stored}, occurredAt: {type: string, format: date-time}, schemaVersion: {type: integer}, correlationId: {type: string, format: uuid}, payload: {type: object, properties: {imageId: {type: string}, envelopeId: {type: string}}}}

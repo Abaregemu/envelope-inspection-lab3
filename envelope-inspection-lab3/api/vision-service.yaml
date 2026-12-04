@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info: {title: vision-service, version: 1.0.0, description: Обнаружение дефектов на изображении конверта}
+servers: [{url: http://localhost:8003}]
+tags: [{name: public}, {name: internal}]
+paths:
+  /internal/v1/analyses:
+    post:
+      tags: [internal]
+      summary: Запустить анализ изображения
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 8}}
+        - {in: header, name: X-Correlation-Id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAnalysisRequest'}
+            example: {inspectionId: INS-1001, imageId: IMG-991, imageObjectKey: envelopes/IMG-991.jpg}
+      responses:
+        '200': {description: Результат анализа, content: {application/json: {schema: {$ref: '#/components/schemas/Analysis'}}}}
+        '422': {description: Изображение невозможно обработать, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '503': {description: Модель недоступна, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /api/v1/analyses/{analysisId}:
+    get:
+      tags: [public]
+      summary: Получить результат анализа
+      parameters: [{in: path, name: analysisId, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Анализ, content: {application/json: {schema: {$ref: '#/components/schemas/Analysis'}}}}
+        '404': {description: Анализ не найден}
+components:
+  schemas:
+    CreateAnalysisRequest:
+      type: object
+      required: [inspectionId, imageId, imageObjectKey]
+      properties: {inspectionId: {type: string}, imageId: {type: string}, imageObjectKey: {type: string}}
+    BoundingBox:
+      type: object
+      required: [x, y, width, height]
+      properties: {x: {type: integer, minimum: 0}, y: {type: integer, minimum: 0}, width: {type: integer, minimum: 1}, height: {type: integer, minimum: 1}}
+    Detection:
+      type: object
+      required: [defectClass, confidence, bbox]
+      properties: {defectClass: {type: string, enum: [TEAR, FOLD, STAIN, SEAL_DEFECT, DEFORMATION, UNKNOWN]}, confidence: {type: number, minimum: 0, maximum: 1}, bbox: {$ref: '#/components/schemas/BoundingBox'}}
+    Analysis:
+      type: object
+      required: [analysisId, inspectionId, modelVersion, status, detections]
+      properties: {analysisId: {type: string}, inspectionId: {type: string}, modelVersion: {type: string}, status: {type: string, enum: [COMPLETED, FAILED]}, detections: {type: array, items: {$ref: '#/components/schemas/Detection'}}, processedAt: {type: string, format: date-time}}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties: {type: {type: string, format: uri}, title: {type: string}, status: {type: integer}, detail: {type: string}, instance: {type: string}, correlationId: {type: string, format: uuid}}
+    AnalysisCompletedEvent:
+      type: object
+      required: [eventId, eventType, occurredAt, schemaVersion, correlationId, payload]
+      properties: {eventId: {type: string, format: uuid}, eventType: {type: string, const: vision.analysis-completed}, occurredAt: {type: string, format: date-time}, schemaVersion: {type: integer}, correlationId: {type: string, format: uuid}, payload: {type: object, properties: {analysisId: {type: string}, inspectionId: {type: string}, detectionCount: {type: integer}}}}

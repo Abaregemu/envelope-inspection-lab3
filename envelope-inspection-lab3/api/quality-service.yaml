@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info: {title: quality-service, version: 1.0.0, description: Принятие решения о годности конверта}
+servers: [{url: http://localhost:8004}]
+tags: [{name: public}, {name: internal}]
+paths:
+  /internal/v1/quality-decisions:
+    post:
+      tags: [internal]
+      summary: Принять решение о качестве
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 8}}
+        - {in: header, name: X-Correlation-Id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QualityDecisionRequest'}
+            example: {inspectionId: INS-1001, analysisId: AN-771, detections: []}
+      responses:
+        '201': {description: Решение сохранено, content: {application/json: {schema: {$ref: '#/components/schemas/QualityDecision'}}}}
+        '409': {description: Конфликт повторного запроса, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {description: Неполные данные анализа, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /api/v1/quality-decisions/{decisionId}:
+    get:
+      tags: [public]
+      summary: Получить решение
+      parameters: [{in: path, name: decisionId, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Решение, content: {application/json: {schema: {$ref: '#/components/schemas/QualityDecision'}}}}
+        '404': {description: Решение не найдено}
+components:
+  schemas:
+    BBox:
+      type: object
+      required: [x, y, width, height]
+      properties: {x: {type: integer}, y: {type: integer}, width: {type: integer, minimum: 1}, height: {type: integer, minimum: 1}}
+    DetectionInput:
+      type: object
+      required: [defectClass, confidence, bbox]
+      properties: {defectClass: {type: string, enum: [TEAR, FOLD, STAIN, SEAL_DEFECT, DEFORMATION, UNKNOWN]}, confidence: {type: number, minimum: 0, maximum: 1}, bbox: {$ref: '#/components/schemas/BBox'}}
+    QualityDecisionRequest:
+      type: object
+      required: [inspectionId, analysisId, detections]
+      properties: {inspectionId: {type: string}, analysisId: {type: string}, detections: {type: array, items: {$ref: '#/components/schemas/DetectionInput'}}}
+    QualityDecision:
+      type: object
+      required: [decisionId, inspectionId, result, reasons, rulesVersion]
+      properties: {decisionId: {type: string}, inspectionId: {type: string}, result: {type: string, enum: [ACCEPTED, REJECTED, MANUAL_REVIEW]}, reasons: {type: array, items: {type: string}}, rulesVersion: {type: string}, decidedAt: {type: string, format: date-time}}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties: {type: {type: string, format: uri}, title: {type: string}, status: {type: integer}, detail: {type: string}, instance: {type: string}, correlationId: {type: string, format: uuid}}
+    QualityDecisionMadeEvent:
+      type: object
+      required: [eventId, eventType, occurredAt, schemaVersion, correlationId, payload]
+      properties: {eventId: {type: string, format: uuid}, eventType: {type: string, const: quality.decision-made}, occurredAt: {type: string, format: date-time}, schemaVersion: {type: integer}, correlationId: {type: string, format: uuid}, payload: {type: object, properties: {inspectionId: {type: string}, decisionId: {type: string}, result: {type: string}}}}
